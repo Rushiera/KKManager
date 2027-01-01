@@ -1,4 +1,4 @@
-﻿# kkgo 对拍工具
+﻿# 对拍工具（sourcecode ↔ C# 参照）
 
 G 段验收工具：同一样本、同一参数下跑 `dist\KMR.exe`（Go 现行）与 `raw\dist-slots\KMR_B.exe`（C# 0.21.9 归档基准）对比输出。
 
@@ -16,7 +16,7 @@ G 段验收工具：同一样本、同一参数下跑 `dist\KMR.exe`（Go 现行
 | 诊断文本 | 异常 message 措辞差异只比对分类，不比对原文 |
 | card-analysis | C# 命令面**没有**这条命令——对拍落库产物：临时库单卡扫描后比 `card_analysis.data` 的 JSON（键集 / 键序 / 值 / 类型四层） |
 | roots / scan-plan | **交互相**：C# 从模板建库 → 同一串写操作分别由 C# 与 Go 写到两份库 → 每份库再由两侧各读一遍（四向读回）；首行「库: <路径>」不比 |
-| libmap | C# 命令面**没有** `modfiles`——真相源侧用 Python 按 C# 规则直读库算副本清单，与 `kkgo modfiles <guid>` 逐行比 |
+| libmap | C# 命令面**没有** `modfiles`——真相源侧用 Python 按 C# 规则直读库算副本清单，与 `KMR.exe modfiles <guid>` 逐行比 |
 | composition | 真库复制两份 → 各自跑一次 → 输出行比对（「建档于」归一 `<TS>`）+ 落库 10 字段比对 |
 | plugin-log | 真日志被游戏独占——走临时库 + 日志副本；含「日志缺失」分支（两侧 `解析失败` + exit 1） |
 | plugin-match | 真库直比（只读主库 `plugin_file`） |
@@ -51,7 +51,7 @@ G 段验收工具：同一样本、同一参数下跑 `dist\KMR.exe`（Go 现行
        → C# scan-plan set <全集序> coord,detail,scene --db t.db
        → C# scan-cards --db t.db
        → 读分片库 lib_<rootId>_<shard>.db 的 card_analysis(kind,data)
-       → 与 kkgo card-analysis <样本> 的「kind<TAB>JSON」逐分项比
+       → 与 `KMR.exe card-analysis <样本>` 的「kind<TAB>JSON」逐分项比
 ```
 
 ## 用法
@@ -85,7 +85,7 @@ py tools\compare\compare.py u3d                  :: unity3d 列表 / 导出 / �
 
 ## 前置
 
-- `dist\KMR.exe` 已构建（`go build -o ..\dist\KMR.exe .`，cwd = `kkgo\`）；
+- `dist\KMR.exe` 已构建（`go build -o ..\dist\KMR.exe .`，cwd = `sourcecode\`）；
 - 对照产物 `raw\dist-slots\KMR_B.exe` 在位（0.21.9 归档基准；A 槽 0.21.6 为回退保留）；
 - 样本路径是本机现值，写在 `compare.py` 顶部 `SAMPLE_*` / `U3D_SAMPLE` 常量里，换机时改这里。
 

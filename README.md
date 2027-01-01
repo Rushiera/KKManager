@@ -130,42 +130,34 @@ Koikatsu 卡片 ↔ zipmod 关联管理器——把「这张卡用了哪些 mod 
 - Windows x64 单文件 exe（**Go 静态编译 · 免运行时**；2026-11-15 起为现行实现）
 - 双击即起本地面板（浏览器），端口 8539
 - 运行数据 = exe 同目录 `data\kkmanager.db`（首次运行自动创建）
-- C# 版（`KMR.exe` / .NET 8）自 0.21.9 起**冻结为只读参照**，不再更新；源码 2026-11-17 归档到 `raw/KKManager-CSharp/`
+- **仓库形态**：`sourcecode/` 是**可供检查与编译的源码，不是开箱即用的运行产物**——开箱即用请到 [Releases](https://github.com/Rushiera/KKManager/releases) 下载发布包（zip 附件）；`raw/` 归档与 revealer 规范文档不入仓
+- C# 版（`KMR.exe` / .NET 8）自 0.21.9 起**冻结为只读参照**，不再更新；其源码不随本仓库分发
 
 ## 使用
 
-1. 下载 Release 里的发布包，解压到任意目录
+1. 到 Releases 下载最新发布包（`kkmanager<发布版号>.zip`），解压到任意目录
 2. 双击 `KMR.exe` → 浏览器自动打开面板（1.0.13 及以前的包内文件名是 `kkgo.exe`，同一个程序）
 3. 面板顶部「库根设置」先设游戏根（Koikatsu 安装目录），再点「更新本库」扫描
 4. 卡片边框四色 = 引用状态（绿=全部在主库 · 黄=仅缓存库 · 灰=仅冷冻库 · 红=有缺失）
 
-## 构建
+## 源码（sourcecode）
+
+`sourcecode/` 是**可检查、可编译但不能直接运行的源码**——它没有发布版自带的无参启动（双击即起面板）与反逆向声明，编译产物默认是调试态（`version` = `KMR 0.1.0-dev`，无参打印用法，需显式传 `serve --port ... --open`）；发布版由发布编译通道另行产出。**开箱即用请下载 Releases 里的发布包。**
+
+可编译检查（Go 工具链）：
 
 ```
-cd kkgo
-go build -o ..\dist\KMR.exe .
+cd sourcecode
+go build ./...
 ```
 
-产物落在 `dist\KMR.exe`（`dist` = 可运行目录：exe + `data\` + `启动.bat`）；`kkgo` 只放源码。
-
-发布编译走 `revealer/RELEASE.md` §四-4.1 的固定通道（`go build -trimpath -ldflags "-s -w -X main.version=<发布版号> -X main.releasePack=1"`）。
-
-C# 参照（归档在 raw/，只在对拍基准需重编时）：
-
-```
-dotnet build raw/KKManager-CSharp/KKManager.csproj
-```
-
-调试期：`dist\KMR.exe` 或双击 `dist\启动.bat`（杀 8539 旧实例 → 起面板，数据用 `dist\data`，前端直接读 `kkgo\internal\web\wwwroot`，改页面刷新即可）；C# 双槽（`KMR_A.exe` / `KMR_B.exe` + 旧启动脚本）已归档到 `raw\dist-slots\`，只作对拍基准、不再承载新功能。
+（调试期本机构建：`go build -o ..\dist\KMR.exe .`，cwd = `sourcecode`；`dist\` 是本地可运行目录，不入仓。）
 
 ## 发布
 
-规范与动作链在仓库内：
-
-- `revealer/RELEASE.md`——发布版结构与命名 · 转换链 · 依赖自包含判据 · 发布前核验 · 台账
-- `revealer/SKILL.md`——一句「发布」的完整动作链
-
-发布版号独立编号（当前 **1.0.14**）。**exe 与压缩包不入仓库**——走 Release 附件。
+- 发布包与 zip 走 **GitHub Releases 附件**——从 [Releases](https://github.com/Rushiera/KKManager/releases) 下载即用
+- 仓库 `revealer/` 只保留**最新版本目录**（`kkmanager<发布版号>/`）与**最新 zip**；旧版本走 Releases
+- 发布版号独立编号（当前 **1.0.15**）
 
 ## 数据与隐私
 
@@ -182,11 +174,10 @@ dotnet build raw/KKManager-CSharp/KKManager.csproj
 ## 目录
 
 ```
-kkgo/               现行实现（Go：解析核 / 存储 / 扫描链 / 面板 / CLI）
-revealer/           发布区（规范 + 发布版目录）
-raw/                归档区（2026-11-17 旧结构清扫）——
-                    KKManager-CSharp/ = C# 参照源码（0.21.9 冻结只读）
-                    KKManagerProbe/ = C# 取证探针 · perf/ + perf-runbook.md = C# 跑测件
-                    改造方式-总览.md = Go 全量重写改造方式
-dist/               运行数据区（不入仓；data/ = 现行数据库 + card_archive/ 卡片留档）
+sourcecode/         源码（Go：解析核 / 存储 / 扫描链 / 面板 / CLI）——可检查可编译，非开箱运行
+revealer/           发布区——只跟踪最新版本目录 kkmanager1.0.15/ 与 kkmanager1.0.15.zip
+                    （旧版目录 / 旧版 zip / exe 不入仓，走 Releases）
+dist/               本地运行数据区（不入仓；data/ = 现行数据库 + card_archive/ 卡片留档）
 ```
+
+归档区（`raw/`：C# 参照 / 取证探针 / 跑测件）不在本仓库内。

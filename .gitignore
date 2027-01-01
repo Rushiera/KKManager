@@ -5,12 +5,24 @@ obj/
 # 调试产物区（双槽 exe + 运行时数据）
 dist/
 
-# 发布产物——exe / 压缩包不入仓，走 Release 附件
+# 源码目录的构建产物（`go build` 可重建）
+sourcecode/kkgo.exe
+sourcecode/KMR.exe
+sourcecode/bin/
+
+# 归档区（C# 参照 / 探针 / 跑测件）——本机保留，不进仓
+raw/
+
+# 发布区——只跟踪最新版本目录与最新 zip；md 规范不入仓；旧版本目录 / 其余 zip / exe 走 Releases
+revealer/*.md
+revealer/kkmanager*/
+!revealer/kkmanager1.0.15/
 revealer/*.zip
+!revealer/kkmanager1.0.15.zip
 revealer/kkmanager*/KMR.exe
 revealer/kkmanager*/kkgo.exe
 
-# 运行时数据库与卡片留档（🔴 只锚根目录——裸 data/ 会连源码目录 KKManager/Data/ 一起忽略，2026-09-27 修）
+# 运行时数据库与卡片留档（🔴 只锚根目录——裸 data/ 会连源码目录 Data/ 一起忽略）
 /data/
 card_archive/
 
@@ -23,21 +35,10 @@ card_archive/
 *.user
 CatTemp/
 
-# kkc 收件箱与整理产物（卡片 / mod / 整合包数据，21 GB——数据不入仓，2026-11-11）
-revealer/kkc/
-
-# Go 重写（kkgo）构建产物——现行构建输出在 dist\KMR.exe（dist 整目录已忽略）
-kkgo/kkgo.exe
-kkgo/KMR.exe
-kkgo/bin/
-
-# C# 对拍基准（184 MB 级 exe——raw 里只留档，不进仓）
-raw/dist-slots/*.exe
-
 # 对拍脚本的临时产物（每次跑都会重建）
-kkgo/tools/compare/_*_tmp/
-kkgo/tools/compare/thumb-cs.jpg
-kkgo/tools/compare/thumb-go.jpg
+sourcecode/tools/compare/_*_tmp/
+sourcecode/tools/compare/thumb-cs.jpg
+sourcecode/tools/compare/thumb-go.jpg
 
 # Python 缓存（对拍脚本）
 __pycache__/
