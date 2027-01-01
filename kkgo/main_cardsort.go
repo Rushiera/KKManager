@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -617,17 +618,42 @@ func cmdCardSort(dbPath string, rest []string) int {
 			fmt.Fprintln(os.Stderr, "诊断 "+err.Error())
 			return 1
 		}
+		// 冷层跳过（C89 判据 · Go 移植）：kkc 卡本体多数在冷层（盘面无）——抽样分母排除 cold/objects.tsv 命中项。
+		coldKeys, coldErr := loadColdObjects(rootPath)
+		if coldErr != nil {
+			fmt.Fprintln(os.Stderr, "闸门[索引新鲜度]："+coldErr.Error())
+			return 3
+		}
+		coldSkip := 0
+		if coldKeys != nil {
+			kept := cards[:0]
+			for _, c := range cards {
+				if coldContains(coldKeys, c.FilePath, rootPath) {
+					continue
+				}
+				kept = append(kept, c)
+			}
+			coldSkip = len(cards) - len(kept)
+			cards = kept
+		}
 		sample := len(cards)
 		if sample > 200 {
 			sample = 200
 		}
 		if sample == 0 {
-			fmt.Fprintln(os.Stderr, "闸门[索引新鲜度]：库根下无卡片行（索引未导入）——先 index-import 再执行")
-			return 3
+			if coldSkip == 0 {
+				fmt.Fprintln(os.Stderr, "闸门[索引新鲜度]：库根下无卡片行（索引未导入）——先 index-import 再执行")
+				return 3
+			}
+			// 全部卡行都在冷层（热归零是预期态）：抽样分母为空，跳过失配判定
+			fmt.Println("闸门[索引新鲜度]：非冷卡 0 条 · 冷层全量跳过 " + strconv.Itoa(coldSkip) + " 条——跳过抽样（热归零）")
 		}
-		stride := len(cards) / sample
-		if stride < 1 {
-			stride = 1
+		stride := 1
+		if sample > 0 {
+			stride = len(cards) / sample
+			if stride < 1 {
+				stride = 1
+			}
 		}
 		taken, missing := 0, 0
 		for i := 0; i < len(cards) && taken < sample; i += stride {
@@ -636,16 +662,16 @@ func cmdCardSort(dbPath string, rest []string) int {
 				missing++
 			}
 		}
-		missRate := 100.0
+		missRate := 0.0
 		if taken > 0 {
 			missRate = float64(missing) * 100.0 / float64(taken)
 		}
 		if missRate > 1.0 {
 			fmt.Fprintln(os.Stderr, "闸门[索引新鲜度]：抽样 "+strconv.Itoa(taken)+" 条 · 失配 "+strconv.Itoa(missing)+
-				" 条（"+fmt.Sprintf("%.2f", missRate)+"% > 1%）——索引过期，先重建索引（kkc_index.py --split --refs）")
+				" 条（"+fmt.Sprintf("%.2f", missRate)+"% > 1%）· 冷层跳过 "+strconv.Itoa(coldSkip)+" 条——索引过期，先重建索引（kkc_index.py --split --refs）")
 			return 3
 		}
-		fmt.Println("闸门[索引新鲜度]：抽样 " + strconv.Itoa(taken) + " · 失配 " + strconv.Itoa(missing) + "（" + fmt.Sprintf("%.2f", missRate) + "%）通过")
+		fmt.Println("闸门[索引新鲜度]：抽样 " + strconv.Itoa(taken) + " · 失配 " + strconv.Itoa(missing) + "（" + fmt.Sprintf("%.2f", missRate) + "%）通过 · 冷层跳过 " + strconv.Itoa(coldSkip) + " 条")
 		allMoves, err := hub.Core().LoadCardMoves("")
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "诊断 "+err.Error())
@@ -915,4 +941,82 @@ func parseIntOr(s string, def int) int {
 // nowCompactStamp 紧凑时间戳（确认删除区目录名，对齐 C# yyyyMMdd-HHmmss）。
 func nowCompactStamp() string {
 	return time.Now().Format("20060102-150405")
+}
+
+// ---------------- 冷层跳过（C89 判据 · Go 移植） ----------------
+// exec 闸门[索引新鲜度] 的抽样分母排除冷层对象：kkc 卡本体多数在冷层（盘面无），
+// 不排除则失配率恒 100%。清单 = <rootPath>/cold/objects.tsv（键相对整理根）。
+
+// loadColdObjects 读冷层清单。nil,nil = 无冷层在册；冷层在册（cold/log）却缺清单 → 报错（失败可见）。
+func loadColdObjects(rootPath string) (map[string]bool, error) {
+	objPath := filepath.Join(rootPath, "cold", "objects.tsv")
+	if !pathExists(objPath) {
+		if st, err := os.Stat(filepath.Join(rootPath, "cold", "log")); err == nil && st.IsDir() {
+			return nil, fmt.Errorf("冷层在册（cold/log）但缺 objects.tsv —— 先 rebuild 生成清单")
+		}
+		return nil, nil
+	}
+	f, err := os.Open(objPath)
+	if err != nil {
+		return nil, fmt.Errorf("读冷层清单失败：%s", err.Error())
+	}
+	defer f.Close()
+	set := map[string]bool{}
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 1<<20), 1<<20)
+	for sc.Scan() {
+		line := sc.Text()
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key := line
+		if i := strings.IndexByte(line, '\t'); i >= 0 {
+			key = line[:i]
+		}
+		set[coldNorm(key)] = true
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("读冷层清单失败：%s", err.Error())
+	}
+	return set, nil
+}
+
+// coldNorm 冷层键归一：去空白、正斜杠转反斜杠、小写。
+func coldNorm(p string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(p), "/", `\`))
+}
+
+// coldContains 命中两形态：整条相对路径 / 剥掉首段（如「整理」）后的相对路径。
+func coldContains(set map[string]bool, filePath, rootPath string) bool {
+	rel := relUnderRoot(filePath, rootPath)
+	if rel == "" {
+		return false
+	}
+	if set[coldNorm(rel)] {
+		return true
+	}
+	if i := strings.IndexByte(rel, '\\'); i >= 0 && set[coldNorm(rel[i+1:])] {
+		return true
+	}
+	return false
+}
+
+// relUnderRoot 取 p 相对 root 的子路径（大小写不敏感；不在 root 下返回空）。
+func relUnderRoot(p, root string) string {
+	rp := strings.TrimRight(strings.TrimSpace(root), `\/`)
+	if rp == "" {
+		return ""
+	}
+	lp, lr := strings.ToLower(p), strings.ToLower(rp)
+	if !strings.HasPrefix(lp, lr) {
+		return ""
+	}
+	rest := p[len(rp):]
+	if rest == "" {
+		return ""
+	}
+	if rest[0] == '\\' || rest[0] == '/' {
+		return rest[1:]
+	}
+	return ""
 }
