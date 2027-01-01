@@ -60,9 +60,23 @@ WorkSpace:KKManager/revealer/
 | 无参行为 | 打印用法，退出码 2 | 起面板 + 打开浏览器 |
 | 版本号 | `main.version` 默认 `0.1.0-dev` | 编译时注入 `-ldflags "-X main.version=<发布版号>"` |
 | 发布开关 | 无 | `-ldflags "-X main.releasePack=1"`（非空 = 双击即用） |
+| 反逆向标记 | 无 | `-ldflags "-X main.anticheatMsg=AUTHORIZED-USE-ONLY-ANTI-REVERSE"`（非空 = `help` / `version` 打印反逆向声明） |
 
-- 开关落地：`main.go` 的 `run()` 在无参且 `releasePack != ""` 时把参数改写成 `serve --open`；`help` / `version` 首行加发布标识
+- 开关落地：`main.go` 的 `run()` 在无参且 `releasePack != ""` 时把参数改写成 `serve --open`；`help` / `version` 首行加发布标识 + 反逆向声明（`anticheatMsg` 非空时）
 - 🔴 **漏传开关 = 静默失败**（同 C#，同一哨兵：核验第 1 条）
+
+### 3.3 发布版反逆向加固（A 劝离 + B 降级 · 2026-11-19）
+
+> 目标：劝离 agent 主导的逆向 / 反编译；**只做防御，不做对抗**——不投放文件、不污染分析环境、不写任何副作用。判否记录 → `ccbp:L3/KKManager/F-推理现场/2026-11-19_反逆向投放/`。
+
+| 层 | 落点 | 行为 | 触发时机 |
+|:--|:--|:--|:--|
+| **A 劝离** | `main.go` 的 `anticheatMsg`（`-X` 注入）+ `antiReverseNotice` 常量 | 明显位置的中文声明：`strings <exe>` / 反编译器 / `help` / `version` 一眼可见 | 不检测、恒显示（发布版 `help` / `version`） |
+| **B 降级** | `antidebug_windows.go`（`IsDebuggerPresent`）/ `antidebug_other.go` | 检测到调试器附着 → 打印声明 + 退出码 3，**不执行任何副作用** | 仅发布版（`releasePack != ""`）；调试版不拦 |
+| **构建硬化** | `-ldflags "-s -w"` + `-trimpath` | 去符号 / 调试信息 / 构建机绝对路径 | 发布编译固定带 |
+
+- **边界（不做）**：不做真实文件投放、不做折叠壳、不往分析者机器写风险文件。理由见判否记录——投放会让 KMR.exe 带 dropper 特征、误报伤面客包，且越出自保护边界。
+- **调试版零影响**：`debuggerPresent()` 只在发布编译分支调用；日常 `go build` / 上机调试不触发退出码 3。
 
 ## 四、转换链（固定通道）
 
@@ -71,7 +85,7 @@ WorkSpace:KKManager/revealer/
 ### 4.1 Go 版（≥ 1.0.12 · 现行）
 
 ```powershell
-go build -trimpath -ldflags "-s -w -X main.version=<发布版号> -X main.releasePack=1" -o <CatTemp>\KMR.exe .
+go build -trimpath -ldflags "-s -w -X main.version=<发布版号> -X main.releasePack=1 -X main.anticheatMsg=AUTHORIZED-USE-ONLY-ANTI-REVERSE" -o <CatTemp>\KMR.exe .
 ```
 
 （cwd = `kkgo/`；`CGO_ENABLED=0` 是本机工具链默认值——`go env CGO_ENABLED` 应为 0）
@@ -136,6 +150,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 |:--:|:--|:--|
 | 1 | 无参启动 | 无参实跑主程序 → 起面板 + 打开浏览器（不是打印用法）。C# = `KMR.exe`（0.21.9 归档件在 `raw/dist-slots/`）；Go = 包内主程序 `KMR.exe`（Go 版可由 Agent 用 `proc-start` + 端口探测实跑——1.0.12 实测 405 ms 就绪） |
 | 1b | 发布标识 | `help` 首行含「发布版（ReleasePack 编译）」——C# 漏 `-p:ReleasePack=true` / Go 漏 `-X main.releasePack=1` 时此处不出声（静默失败哨兵） |
+| 1c | 反逆向声明（Go ≥ 加固轮） | `<临时输出>\KMR.exe help` / `version` 打印中文声明块（标题「反逆向 / 反编译声明」）——缺 = 漏传 `-X main.anticheatMsg`（静默失败哨兵）；`strings <exe>` 另能搜到 `AUTHORIZED-USE-ONLY-ANTI-REVERSE`；调试版 `go build` 无此输出 = 正常 |
 | 2 | 版本自证 | C#：`file-version KMR.exe` = 发布版号；Go：`KMR.exe version` 输出 `KMR <发布版号>`（Go 产物无 PE 版本资源，`file-version` 不适用）。两者另核面板侧：`GET /api/settings` 的 `version` = 发布版号 |
 | 3 | 依赖自包含 | §五 三项判据全绿 |
 | 4 | 目录形态 | 根目录仅三样（+ 运行时 `data/`）· `tools/` 承载其余 |
@@ -161,6 +176,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 | 1.0.12 | `kkmanager1.0.12/` | Go · 基线 C# 0.21.9 | 2026-11-15 | 13,676,032 字节 | **Go 全量重写版（主程序 `kkgo.exe`）**——功能面与 1.0.11 等价：面板端点走查 38 项全绿（含场景卡 timeline 轨道 / structure 场景子对象 / 搬移三件）、命令面 / 扫描链 / 整理链 / 写面逐条与 C# 参照对拍一致 · 单文件 193 MB → 13 MB · 冷启动 405 ms（无解包）· 数据目录兼容（同 schema / 同分片布局，旧库直接打开）· **本版起 C# 程序冻结**（`KMR.exe` 不再更新；源码 0.21.9 原位留作只读参照）· SHA256 `C10B8F91BF1BA442C15B9737076A865C69A3A8A44DB9B6EE8C7C6865FAFE7047` |
 | 1.0.13 | `kkmanager1.0.13/` | Go · 基线 C# 0.21.9 | 2026-11-15 | 13,726,208 字节 | 含 Go 收官余项 G10–G15（分片库预热 · `index-import` 四段消费链 · composition 扫描步 · 薄壳化 · 先导段 · 文档收口）+ V16 `help` 补全到 53 条命令（上一版 25 条）+ V17 readme 步骤 3 按钮名按面板实际文案修正 · SHA256 `F0E7793139F5A14B89CCD4AF5ACDB32430BE16061ED4BF21980F2FE81F094A83` |
 | 1.0.14 | `kkmanager1.0.14/` | Go · 基线 C# 0.21.9 | 2026-11-18 | 13,787,648 字节 | 主程序恢复产品名 `KMR.exe`（1.0.12–1.0.13 曾为 `kkgo.exe`）+ 2026-11-17~18 三fix：kkc 改独立形态（独立开关 · 不进库根表 · 运行态注入）· 库根口径归并（K3）· 面板写面点通（库根保存落盘 / 编辑留档列表 / purge 删记录 / mod 反查 {guid,total,items}）· 重复副本改主库口径 · 缺失清单批量取数 · K5 索引三列进读面 + `cards --wide`（数据版本 / UAR 块数 / 声明 mod 数）· SHA256 `AA6EB3B25DEC39E7FAEDA948C97BC84CD02381DE5A0B50BB0F4D915CFAE050EA` |
+| 1.0.15 | `kkmanager1.0.15/` | Go · 基线 C# 0.21.9 | 2026-11-19 | 13,791,232 字节 | 纯加固发布（当日折叠壳实验已撤销，最终交付 = 1.0.15）：A 劝离字符串（`-X main.anticheatMsg` + 中文声明块，`help`/`version` 首屏可见 · `strings` 命中）· B anti-debug 降级（发布版检测调试器即打印声明并停止，退出码 3 · 零副作用 · 不写库不改文件）· 构建硬化 `-trimpath -s -w` · 功能面同 1.0.14 · 攻防实测（REA + Ghidra 12.2）确认 garble 两档均无法抗静态分析（判否 → `L3/KKManager/F-推理现场/2026-11-19_garble抗Ghidra/`）· SHA256 `4BE9DC724BAD948F44843A7DBCE6D306E0F7F82C7DD6F417154D726F16C5E2FC`（回退折叠壳后重编） |
 
 ---
 

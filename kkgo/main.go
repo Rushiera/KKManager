@@ -28,11 +28,32 @@ var version = "0.1.0-dev"
 // 故发布前核验第 1 条以「双击 / 无参是否真起面板」为准。
 var releasePack = ""
 
+// anticheatMsg 反逆向劝离标记（发布编译时由 -ldflags "-X main.anticheatMsg=..." 注入）。
+// 这是"看得见"的声明：strings <exe> / 反编译器 / help / version 一眼可读——目的是劝离，不是对抗。
+// 检测后不投放任何文件、不执行任何副作用（判否记录 → ccbp:L3/KKManager/F-推理现场/）。
+var anticheatMsg = "AUTHORIZED-USE-ONLY · REVERSE-ENGINEERING-PROHIBITED"
+
+// antiReverseNotice 反逆向中文声明正文（源码常量，编译后 embed 进单文件，strings 可见）。
+// 只声明边界与劝离；本程序不含检测后的投放 / 对抗逻辑。
+const antiReverseNotice = "======================================================================\n" +
+	"  KK Manager by Rushiera —— 反逆向 / 反编译声明\n" +
+	"  本程序仅供授权用户本地使用；禁止逆向、反编译、二次分发与恶意改编。\n" +
+	"  若检测到调试器 / 分析工具附着，程序立即停止，不执行任何副作用。\n" +
+	"  安全研究者请经合法渠道联系作者。本程序不含任何文件投放或对抗逻辑。\n" +
+	"======================================================================"
+
 func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
 func run(args []string) int {
+	// 发布版安全降级（B）：检测到调试器 / 分析工具附着即打印声明并停止，
+	// 不投放文件、不写库、不执行任何副作用。仅发布版生效——调试版不拦，避免影响日常开发。
+	if releasePack != "" && debuggerPresent() {
+		fmt.Println(antiReverseNotice)
+		fmt.Fprintln(os.Stderr, "检测到调试器 / 分析工具附着，程序已停止（退出码 3）。")
+		return 3
+	}
 	if len(args) < 1 {
 		if releasePack != "" {
 			// 发布版双击即用——复用下方既有参数解析链，默认库路径 / 端口单点不重复
@@ -189,12 +210,18 @@ func run(args []string) int {
 	case "version":
 		if releasePack != "" {
 			fmt.Println("发布版（ReleasePack 编译）——双击本 exe 即起面板。")
+			if anticheatMsg != "" {
+				fmt.Println(antiReverseNotice)
+			}
 		}
 		fmt.Println("KMR " + version)
 		return 0
 	case "help":
 		if releasePack != "" {
 			fmt.Println("发布版（ReleasePack 编译）——双击本 exe 即起面板。")
+			if anticheatMsg != "" {
+				fmt.Println(antiReverseNotice)
+			}
 		}
 		usage()
 		return 0
