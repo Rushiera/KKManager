@@ -130,12 +130,12 @@ Koikatsu 卡片 ↔ zipmod 关联管理器——把「这张卡用了哪些 mod 
 - Windows x64 单文件 exe（**Go 静态编译 · 免运行时**；2026-11-15 起为现行实现）
 - 双击即起本地面板（浏览器），端口 8539
 - 运行数据 = exe 同目录 `data\kkmanager.db`（首次运行自动创建）
-- **仓库形态**：`sourcecode/` 是**可供检查与编译的源码，不是开箱即用的运行产物**——开箱即用请到 [Releases](https://github.com/Rushiera/KKManager/releases) 下载发布包（zip 附件）；`raw/` 归档与 revealer 规范文档不入仓
+- **仓库形态**：`sourcecode/` 是**可供检查与编译的源码，不是开箱即用的运行产物**——开箱即用可到 [Releases](https://github.com/Rushiera/KKManager/releases) 下载发布包（zip 附件），或直接运行仓库 `revealer/kkmanager1.0.15/KMR.exe`（最新版发布目录含主程序，随仓库跟踪）；`raw/` 归档与 revealer 规范文档不入仓
 - C# 版（`KMR.exe` / .NET 8）自 0.21.9 起**冻结为只读参照**，不再更新；其源码不随本仓库分发
 
 ## 使用
 
-1. 到 Releases 下载最新发布包（`kkmanager<发布版号>.zip`），解压到任意目录
+1. 取最新发布包：到 Releases 下载 `kkmanager<发布版号>.zip` 解压到任意目录，或直接用仓库 `revealer/kkmanager1.0.15/` 里的 `KMR.exe`（最新版目录含主程序）
 2. 双击 `KMR.exe` → 浏览器自动打开面板（1.0.13 及以前的包内文件名是 `kkgo.exe`，同一个程序）
 3. 面板顶部「库根设置」先设游戏根（Koikatsu 安装目录），再点「更新本库」扫描
 4. 卡片边框四色 = 引用状态（绿=全部在主库 · 黄=仅缓存库 · 灰=仅冷冻库 · 红=有缺失）
@@ -156,7 +156,7 @@ go build ./...
 ## 发布
 
 - 发布包与 zip 走 **GitHub Releases 附件**——从 [Releases](https://github.com/Rushiera/KKManager/releases) 下载即用
-- 仓库 `revealer/` 只保留**最新版本目录**（`kkmanager<发布版号>/`）与**最新 zip**；旧版本走 Releases
+- 仓库 `revealer/` 只保留**最新版本目录**（`kkmanager<发布版号>/`，含 `KMR.exe`）与**最新 zip**；旧版本走 Releases
 - 发布版号独立编号（当前 **1.0.15**）
 
 ## 数据与隐私
@@ -175,8 +175,8 @@ go build ./...
 
 ```
 sourcecode/         源码（Go：解析核 / 存储 / 扫描链 / 面板 / CLI）——可检查可编译，非开箱运行
-revealer/           发布区——只跟踪最新版本目录 kkmanager1.0.15/ 与 kkmanager1.0.15.zip
-                    （旧版目录 / 旧版 zip / exe 不入仓，走 Releases）
+revealer/           发布区——只跟踪最新版本目录 kkmanager1.0.15/（含 KMR.exe）与 kkmanager1.0.15.zip
+                    （旧版目录 / 旧版 zip / 旧 exe 不入仓，走 Releases）
 dist/               本地运行数据区（不入仓；data/ = 现行数据库 + card_archive/ 卡片留档）
 ```
 

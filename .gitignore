@@ -13,13 +13,14 @@ sourcecode/bin/
 # 归档区（C# 参照 / 探针 / 跑测件）——本机保留，不进仓
 raw/
 
-# 发布区——只跟踪最新版本目录与最新 zip；md 规范不入仓；旧版本目录 / 其余 zip / exe 走 Releases
+# 发布区——只跟踪最新版本目录（含主程序 exe）与最新 zip；md 规范不入仓；旧版本目录 / 其余 zip / 旧 exe 走 Releases
 revealer/*.md
 revealer/kkmanager*/
 !revealer/kkmanager1.0.15/
 revealer/*.zip
 !revealer/kkmanager1.0.15.zip
 revealer/kkmanager*/KMR.exe
+!revealer/kkmanager1.0.15/KMR.exe
 revealer/kkmanager*/kkgo.exe
 
 # 运行时数据库与卡片留档（🔴 只锚根目录——裸 data/ 会连源码目录 Data/ 一起忽略）
